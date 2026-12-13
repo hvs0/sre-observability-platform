@@ -20,6 +20,14 @@ python probe\slo_probe.py slo\orders-api.json --count 20 --interval 1
 
 The probe uses only the Python standard library. It prints JSON with availability, error budget remaining, and p95 latency against the objectives in the SLO file.
 
+## Grafana local dashboard (LOCAL DEVELOPMENT DATA ONLY)
+
+- Dashboard: `SRE Observability Dashboard – Local Development v2` (uid `local-dev-sre-v2`). Old dashboard `SRE Dashboard - LOCAL DEVELOPMENT DATA` (uid `local-dev-sre`) is kept as rollback.
+- Source JSON: `dashboards/grafana/local-dev-sre-dashboard.json`. Import it in Grafana under Dashboards → New → Import, set the name and uid, then select the Prometheus and Loki data sources.
+- Collector: `k8s/alloy-local/alloy.yaml` (Grafana Alloy, runs in the local kind cluster). It needs a Kubernetes Secret `grafana-cloud-token` in namespace `monitoring`, created from a token file you keep outside the repo. Never commit the token.
+- Setup, stop/start steps and troubleshooting: `docs/LOCAL_ALLOY.md`.
+- Limits: this is **not always-on**. Data flows only while the PC and the kind cluster are running. When the collector stops, the dashboard shows NOT CONNECTED and NO RECENT DATA. Production EC2 is not connected.
+
 ## Dashboard
 
 Two parts, both read-only:
