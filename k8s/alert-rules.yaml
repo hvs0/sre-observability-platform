@@ -39,7 +39,8 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "orders-api 5xx error rate above 5% (SLO: 99.5% success)"
+            # SLO objective is taken from slo/orders-api.json (availability objective 0.99).
+            summary: "orders-api 5xx error rate above 5% (SLO: 99% success)"
         - alert: OrdersApiHighLatency
           expr: |
             histogram_quantile(0.95,

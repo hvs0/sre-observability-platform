@@ -1,0 +1,200 @@
+# promtool unit tests for k8s/alert-rules.yaml (rules file is generated from it by test_alert_rules.py).
+# Run through tests/alerts/test_alert_rules.py, or directly:
+#   promtool test rules orders-api-alerts_test.yaml   (with orders-api-rules.yaml next to it)
+rule_files:
+  - orders-api-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # OrdersApiDown: fires only when no orders-api pod is up (or no series exists at all).
+  - name: OrdersApiDown does not fire while all pods are up
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="orders",service="orders-api",pod="p1"}'
+        values: '1x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p2"}'
+        values: '1x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p3"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiDown
+        exp_alerts: []
+
+  - name: OrdersApiDown does not fire while one of three pods is down
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="orders",service="orders-api",pod="p1"}'
+        values: '0x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p2"}'
+        values: '1x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p3"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiDown
+        exp_alerts: []
+
+  - name: OrdersApiDown fires when all pods are down
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="orders",service="orders-api",pod="p1"}'
+        values: '0x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p2"}'
+        values: '0x20'
+      - series: 'up{namespace="orders",service="orders-api",pod="p3"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OrdersApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: orders-api has no healthy scrape targets
+              runbook: "Check pods: kubectl -n orders get pods; events: kubectl -n orders get events"
+
+  - name: OrdersApiDown fires when no orders-api series exist (absent)
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="monitoring",job="other"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OrdersApiDown
+        exp_alerts:
+          - exp_labels:
+              namespace: orders
+              service: orders-api
+              severity: critical
+            exp_annotations:
+              summary: orders-api has no healthy scrape targets
+              runbook: "Check pods: kubectl -n orders get pods; events: kubectl -n orders get events"
+
+  # OrdersApiReplicasLow: fewer than 2 available replicas for 2m.
+  - name: OrdersApiReplicasLow does not fire with 2 available replicas
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="orders",deployment="orders-api"}'
+        values: '2x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiReplicasLow
+        exp_alerts: []
+
+  - name: OrdersApiReplicasLow fires with 1 available replica
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="orders",deployment="orders-api"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OrdersApiReplicasLow
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OrdersApiReplicasLow
+        exp_alerts:
+          - exp_labels:
+              namespace: orders
+              deployment: orders-api
+              severity: warning
+            exp_annotations:
+              summary: orders-api has fewer than 2 available replicas
+              runbook: "Check rollout: kubectl -n orders rollout status deployment/orders-api"
+
+  # OrdersApiHighErrorRate: 5xx share of all requests above 5% for 3m.
+  # Counters are per-minute increments. 10 of 110 requests per minute are 5xx (9.1%).
+  - name: OrdersApiHighErrorRate fires above 5 percent 5xx
+    interval: 1m
+    input_series:
+      - series: 'orders_http_requests_total{method="GET",route="/orders",status="200"}'
+        values: '0+100x20'
+      - series: 'orders_http_requests_total{method="GET",route="/orders",status="500"}'
+        values: '0+10x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "orders-api 5xx error rate above 5% (SLO: 99% success)"
+
+  # 2 of 102 requests (about 2%) are 5xx: below the threshold.
+  - name: OrdersApiHighErrorRate does not fire at about 2 percent 5xx
+    interval: 1m
+    input_series:
+      - series: 'orders_http_requests_total{method="GET",route="/orders",status="200"}'
+        values: '0+100x20'
+      - series: 'orders_http_requests_total{method="GET",route="/orders",status="500"}'
+        values: '0+2x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiHighErrorRate
+        exp_alerts: []
+
+  # No 5xx series at all: the rule has no value and does not fire.
+  - name: OrdersApiHighErrorRate does not fire with no 5xx series
+    interval: 1m
+    input_series:
+      - series: 'orders_http_requests_total{method="GET",route="/orders",status="200"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiHighErrorRate
+        exp_alerts: []
+
+  # OrdersApiHighLatency: p95 above 0.3 s for 5m.
+  # Cumulative bucket counts per minute: 50 of 100 at le=0.25, 100 at le=0.5, so p95 interpolates to 0.475 s.
+  - name: OrdersApiHighLatency fires when p95 is above 300 ms
+    interval: 1m
+    input_series:
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.1"}'
+        values: '0x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.25"}'
+        values: '0+50x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="1"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="2.5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="+Inf"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OrdersApiHighLatency
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OrdersApiHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: orders-api p95 latency above 300 ms (SLO target)
+
+  # Cumulative counts per minute: 90 of 100 at le=0.1, 99 at le=0.25. p95 interpolates to about 0.18 s.
+  - name: OrdersApiHighLatency does not fire when p95 is under 300 ms
+    interval: 1m
+    input_series:
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.1"}'
+        values: '0+90x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.25"}'
+        values: '0+99x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="0.5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="1"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="2.5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="5"}'
+        values: '0+100x20'
+      - series: 'orders_http_request_duration_seconds_bucket{method="GET",route="/orders",le="+Inf"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: OrdersApiHighLatency
+        exp_alerts: []
