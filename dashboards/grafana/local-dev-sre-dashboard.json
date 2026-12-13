@@ -1,68 +1,595 @@
-{
-  "uid": "local-dev-sre",
-  "title": "SRE Dashboard - LOCAL DEVELOPMENT DATA",
-  "tags": ["local-development-data"],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "30s",
-  "time": { "from": "now-1h", "to": "now" },
-  "panels": [
-    {
-      "id": 1, "type": "text", "title": "Data source status",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 3 },
-      "options": { "mode": "markdown", "content": "**LOCAL DEVELOPMENT DATA ONLY.** Metrics and logs come from the local kind cluster on the developer PC through Grafana Alloy (`environment=LOCAL_DEVELOPMENT_DATA`). This is NOT always-on monitoring: when the PC is off, data stops and panels show No data. Production EC2 is not connected." }
-    },
-    {
-      "id": 2, "type": "stat", "title": "Connection state (1 = scraped, 0 = down, no data = not connected)",
-      "gridPos": { "x": 0, "y": 3, "w": 24, "h": 5 },
-      "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
-      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" }, "expr": "max by (job) (up{environment=\"LOCAL_DEVELOPMENT_DATA\"})", "legendFormat": "{{job}}", "instant": true } ],
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "values": false }, "colorMode": "background", "graphMode": "none", "textMode": "value_and_name" },
-      "fieldConfig": {
-        "defaults": {
-          "mappings": [
-            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "CONNECTED", "color": "green" } } }
-          ],
-          "noValue": "NOT CONNECTED",
-          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] }
-        }
-      }
-    },
-    {
-      "id": 3, "type": "timeseries", "title": "Orders API request rate (req/s)",
-      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
-      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" }, "expr": "sum(rate(orders_http_requests_total{environment=\"LOCAL_DEVELOPMENT_DATA\"}[5m]))", "legendFormat": "requests/s" } ],
-      "fieldConfig": { "defaults": { "unit": "reqps", "noValue": "No data (not connected)" }, "overrides": [] }
-    },
-    {
-      "id": 4, "type": "timeseries", "title": "Orders API p95 latency",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
-      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" }, "expr": "histogram_quantile(0.95, sum by (le) (rate(orders_http_request_duration_seconds_bucket{environment=\"LOCAL_DEVELOPMENT_DATA\"}[5m])))", "legendFormat": "p95" } ],
-      "fieldConfig": { "defaults": { "unit": "s", "noValue": "No data (not connected)" }, "overrides": [] }
-    },
-    {
-      "id": 5, "type": "timeseries", "title": "Scrape health by job (up)",
-      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
-      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" }, "expr": "max by (job) (up{environment=\"LOCAL_DEVELOPMENT_DATA\"})", "legendFormat": "{{job}}" } ],
-      "fieldConfig": { "defaults": { "min": 0, "max": 1.2, "noValue": "No data (not connected)" }, "overrides": [] }
-    },
-    {
-      "id": 6, "type": "timeseries", "title": "Node memory used (local kind host)",
-      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" },
-      "targets": [ { "refId": "A", "datasource": { "type": "prometheus", "uid": "grafanacloud-prom" }, "expr": "1 - (node_memory_MemAvailable_bytes{environment=\"LOCAL_DEVELOPMENT_DATA\"} / node_memory_MemTotal_bytes{environment=\"LOCAL_DEVELOPMENT_DATA\"})", "legendFormat": "{{instance}}" } ],
-      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "noValue": "No data (not connected)" }, "overrides": [] }
-    },
-    {
-      "id": 7, "type": "logs", "title": "Orders API logs (Loki, LOCAL_DEVELOPMENT_DATA)",
-      "gridPos": { "x": 0, "y": 24, "w": 24, "h": 10 },
-      "datasource": { "type": "loki", "uid": "grafanacloud-logs" },
-      "targets": [ { "refId": "A", "datasource": { "type": "loki", "uid": "grafanacloud-logs" }, "expr": "{namespace=\"orders\", environment=\"LOCAL_DEVELOPMENT_DATA\"}" } ],
-      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }
-    }
-  ]
+﻿{
+    "uid":  "local-dev-sre",
+    "title":  "SRE Dashboard - LOCAL DEVELOPMENT DATA",
+    "tags":  [
+                 "local-development-data"
+             ],
+    "timezone":  "browser",
+    "schemaVersion":  39,
+    "version":  1,
+    "refresh":  "30s",
+    "time":  {
+                 "from":  "now-1h",
+                 "to":  "now"
+             },
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "text",
+                       "title":  "Data source status",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  0,
+                                       "w":  24,
+                                       "h":  3
+                                   },
+                       "options":  {
+                                       "mode":  "markdown",
+                                       "content":  "**LOCAL DEVELOPMENT DATA ONLY.** Metrics and logs come from the local kind cluster on the developer PC through Grafana Alloy (`environment=LOCAL_DEVELOPMENT_DATA`). This is NOT always-on monitoring: when the PC is off, data stops and panels show No data. Production EC2 is not connected."
+                                   }
+                   },
+                   {
+                       "id":  20,
+                       "type":  "stat",
+                       "title":  "orders-api",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  3,
+                                       "w":  8,
+                                       "h":  5
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "max(up{job=\"orders-api\",environment=\"LOCAL_DEVELOPMENT_DATA\"})",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "mappings":  [
+                                                                             {
+                                                                                 "type":  "value",
+                                                                                 "options":  {
+                                                                                                 "0":  {
+                                                                                                           "text":  "DOWN",
+                                                                                                           "color":  "red"
+                                                                                                       },
+                                                                                                 "1":  {
+                                                                                                           "text":  "CONNECTED",
+                                                                                                           "color":  "green"
+                                                                                                       }
+                                                                                             }
+                                                                             }
+                                                                         ],
+                                                            "noValue":  "NOT CONNECTED",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   },
+                   {
+                       "id":  21,
+                       "type":  "stat",
+                       "title":  "kube-state-metrics",
+                       "gridPos":  {
+                                       "x":  8,
+                                       "y":  3,
+                                       "w":  8,
+                                       "h":  5
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "max(up{job=\"kube-state-metrics\",environment=\"LOCAL_DEVELOPMENT_DATA\"})",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "mappings":  [
+                                                                             {
+                                                                                 "type":  "value",
+                                                                                 "options":  {
+                                                                                                 "0":  {
+                                                                                                           "text":  "DOWN",
+                                                                                                           "color":  "red"
+                                                                                                       },
+                                                                                                 "1":  {
+                                                                                                           "text":  "CONNECTED",
+                                                                                                           "color":  "green"
+                                                                                                       }
+                                                                                             }
+                                                                             }
+                                                                         ],
+                                                            "noValue":  "NOT CONNECTED",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   },
+                   {
+                       "id":  22,
+                       "type":  "stat",
+                       "title":  "node-exporter",
+                       "gridPos":  {
+                                       "x":  16,
+                                       "y":  3,
+                                       "w":  8,
+                                       "h":  5
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "max(up{job=\"node-exporter\",environment=\"LOCAL_DEVELOPMENT_DATA\"})",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "mappings":  [
+                                                                             {
+                                                                                 "type":  "value",
+                                                                                 "options":  {
+                                                                                                 "0":  {
+                                                                                                           "text":  "DOWN",
+                                                                                                           "color":  "red"
+                                                                                                       },
+                                                                                                 "1":  {
+                                                                                                           "text":  "CONNECTED",
+                                                                                                           "color":  "green"
+                                                                                                       }
+                                                                                             }
+                                                                             }
+                                                                         ],
+                                                            "noValue":  "NOT CONNECTED",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   },
+                   {
+                       "id":  3,
+                       "type":  "timeseries",
+                       "title":  "Orders API request rate (req/s)",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  8,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "sum(rate(orders_http_requests_total{environment=\"LOCAL_DEVELOPMENT_DATA\"}[5m]))",
+                                           "legendFormat":  "requests/s"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "noValue":  "No data (not connected)"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "timeseries",
+                       "title":  "Orders API p95 latency",
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  8,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "histogram_quantile(0.95, sum by (le) (rate(orders_http_request_duration_seconds_bucket{environment=\"LOCAL_DEVELOPMENT_DATA\"}[5m])))",
+                                           "legendFormat":  "p95"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "noValue":  "No data (not connected)"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "timeseries",
+                       "title":  "Scrape health by job (up)",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  16,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "max by (job) (up{environment=\"LOCAL_DEVELOPMENT_DATA\"})",
+                                           "legendFormat":  "{{job}}"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "min":  0,
+                                                            "max":  1.2,
+                                                            "noValue":  "No data (not connected)"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "timeseries",
+                       "title":  "Node memory used (local kind host)",
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  16,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "1 - (node_memory_MemAvailable_bytes{environment=\"LOCAL_DEVELOPMENT_DATA\"} / node_memory_MemTotal_bytes{environment=\"LOCAL_DEVELOPMENT_DATA\"})",
+                                           "legendFormat":  "{{instance}}"
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit",
+                                                            "min":  0,
+                                                            "max":  1,
+                                                            "noValue":  "No data (not connected)"
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       }
+                   },
+                   {
+                       "id":  7,
+                       "type":  "logs",
+                       "title":  "Orders API logs (Loki, LOCAL_DEVELOPMENT_DATA)",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  24,
+                                       "w":  24,
+                                       "h":  10
+                                   },
+                       "datasource":  {
+                                          "type":  "loki",
+                                          "uid":  "grafanacloud-logs"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "loki",
+                                                              "uid":  "grafanacloud-logs"
+                                                          },
+                                           "expr":  "{namespace=\"orders\", environment=\"LOCAL_DEVELOPMENT_DATA\"}"
+                                       }
+                                   ],
+                       "options":  {
+                                       "showTime":  true,
+                                       "wrapLogMessage":  true,
+                                       "sortOrder":  "Descending"
+                                   }
+                   },
+                   {
+                       "id":  30,
+                       "type":  "stat",
+                       "title":  "orders-api - last sample age",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  40,
+                                       "w":  8,
+                                       "h":  4
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "time() - max(timestamp(up{job=\"orders-api\",environment=\"LOCAL_DEVELOPMENT_DATA\"}))",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "noValue":  "NO RECENT DATA (collector stopped or stale)",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  90
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  300
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   },
+                   {
+                       "id":  31,
+                       "type":  "stat",
+                       "title":  "kube-state-metrics - last sample age",
+                       "gridPos":  {
+                                       "x":  8,
+                                       "y":  40,
+                                       "w":  8,
+                                       "h":  4
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "time() - max(timestamp(up{job=\"kube-state-metrics\",environment=\"LOCAL_DEVELOPMENT_DATA\"}))",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "noValue":  "NO RECENT DATA (collector stopped or stale)",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  90
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  300
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   },
+                   {
+                       "id":  32,
+                       "type":  "stat",
+                       "title":  "node-exporter - last sample age",
+                       "gridPos":  {
+                                       "x":  16,
+                                       "y":  40,
+                                       "w":  8,
+                                       "h":  4
+                                   },
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "grafanacloud-prom"
+                                      },
+                       "targets":  [
+                                       {
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "grafanacloud-prom"
+                                                          },
+                                           "expr":  "time() - max(timestamp(up{job=\"node-exporter\",environment=\"LOCAL_DEVELOPMENT_DATA\"}))",
+                                           "instant":  true
+                                       }
+                                   ],
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "background",
+                                       "graphMode":  "none",
+                                       "textMode":  "value"
+                                   },
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "noValue":  "NO RECENT DATA (collector stopped or stale)",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "yellow",
+                                                                                                 "value":  90
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  300
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        }
+                                       }
+                   }
+               ]
 }
