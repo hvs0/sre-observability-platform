@@ -1,0 +1,199 @@
+# LOCAL DEVELOPMENT DATA ONLY.
+# Grafana Alloy running on the local kind cluster (PC). It is NOT always-on monitoring
+# and is NOT deployed to EC2 or any production system.
+# The Grafana Cloud token is NOT in this file. It is mounted from the Secret
+# grafana-cloud-token, created from a local file outside the repository.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloy
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: alloy-local-read
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "endpoints", "nodes", "namespaces"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: alloy-local-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: alloy-local-read
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-local-config
+  namespace: monitoring
+data:
+  config.alloy: |
+    logging {
+      level = "info"
+    }
+
+    // ---- Metrics: Grafana Cloud Prometheus (remote write) ----
+    prometheus.remote_write "grafana_cloud" {
+      endpoint {
+        url = "https://prometheus-prod-43-prod-ap-south-1.grafana.net/api/prom/push"
+        basic_auth {
+          username = "3851169"
+          password_file = "/etc/grafana-cloud/token"
+        }
+      }
+      external_labels = {
+        cluster     = "kind-gitops",
+        environment = "LOCAL_DEVELOPMENT_DATA",
+      }
+    }
+
+    prometheus.scrape "orders_api" {
+      targets = [{
+        "__address__" = "orders-api.orders.svc.cluster.local:80",
+        "job"         = "orders-api",
+        "namespace"   = "orders",
+      }]
+      metrics_path    = "/metrics"
+      scrape_interval = "30s"
+      forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+    }
+
+    prometheus.scrape "kube_state_metrics" {
+      targets = [{
+        "__address__" = "monitoring-kube-state-metrics.monitoring.svc.cluster.local:8080",
+        "job"         = "kube-state-metrics",
+      }]
+      scrape_interval = "30s"
+      forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+    }
+
+    prometheus.scrape "node_exporter" {
+      targets = [{
+        "__address__" = "monitoring-prometheus-node-exporter.monitoring.svc.cluster.local:9100",
+        "job"         = "node-exporter",
+      }]
+      scrape_interval = "30s"
+      forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+    }
+
+    // ---- Logs: Grafana Cloud Loki ----
+    loki.write "grafana_cloud" {
+      endpoint {
+        url = "https://logs-prod-028.grafana.net/loki/api/v1/push"
+        basic_auth {
+          username = "1921252"
+          password_file = "/etc/grafana-cloud/token"
+        }
+      }
+      external_labels = {
+        cluster     = "kind-gitops",
+        environment = "LOCAL_DEVELOPMENT_DATA",
+      }
+    }
+
+    discovery.kubernetes "orders_pods" {
+      role = "pod"
+      namespaces {
+        names = ["orders"]
+      }
+    }
+
+    // Map Kubernetes metadata to real Loki labels. Without this, streams have no namespace label.
+    discovery.relabel "orders_pods" {
+      targets = discovery.kubernetes.orders_pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+        separator     = "/"
+        target_label  = "job"
+      }
+    }
+
+    loki.source.kubernetes "orders" {
+      targets    = discovery.relabel.orders_pods.output
+      forward_to = [loki.write.grafana_cloud.receiver]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alloy-local
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: alloy-local
+    environment: local-development-data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy-local
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloy-local
+    spec:
+      serviceAccountName: alloy
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.1
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy/data
+          ports:
+            - name: http-metrics
+              containerPort: 12345
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+              readOnly: true
+            - name: grafana-cloud-token
+              mountPath: /etc/grafana-cloud
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/alloy/data
+      volumes:
+        - name: config
+          configMap:
+            name: alloy-local-config
+        - name: grafana-cloud-token
+          secret:
+            secretName: grafana-cloud-token
+            defaultMode: 0400
+        - name: data
+          emptyDir: {}
