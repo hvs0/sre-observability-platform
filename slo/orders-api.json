@@ -1,0 +1,20 @@
+{
+  "service": "orders-api",
+  "target_url": "http://127.0.0.1:8000/healthz",
+  "slos": [
+    {
+      "name": "availability",
+      "description": "Share of health probes that return HTTP 200",
+      "objective": 0.99
+    },
+    {
+      "name": "latency_p95_ms",
+      "description": "95th percentile probe latency must stay under the threshold",
+      "threshold_ms": 300
+    }
+  ],
+  "probe": {
+    "interval_seconds": 15,
+    "timeout_seconds": 2
+  }
+}
