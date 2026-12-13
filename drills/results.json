@@ -1,0 +1,50 @@
+[
+    {
+        "drill":  "orders-api outage",
+        "context":  "kind-gitops",
+        "recorded_at":  "2026-12-13T17:56:06.579Z",
+        "drill_started_at":  "2026-12-13T17:53:29.872Z",
+        "outage_started_at":  "2026-12-13T17:53:29.877Z",
+        "alert_firing_at":  "2026-12-13T17:55:18.130Z",
+        "alertmanager_received_at":  "2026-12-13T17:55:18.590Z",
+        "scale_up_issued_at":  "2026-12-13T17:55:18.626Z",
+        "auto_sync_paused":  true,
+        "auto_sync_restored_at":  "2026-12-13T17:56:06.463Z",
+        "ready_replicas_at":  "2026-12-13T17:56:05.554Z",
+        "alert_cleared_at":  "2026-12-13T17:56:05.632Z",
+        "ready_replicas":  "3",
+        "durations_seconds":  {
+                                  "outage_to_alert_firing":  108.253,
+                                  "outage_to_scale_up_issued":  108.749,
+                                  "scale_up_to_ready":  46.928,
+                                  "ready_to_alert_cleared":  0.078,
+                                  "mttr_outage_to_cleared":  155.755
+                              },
+        "observations":  {
+                             "before":  {
+                                            "captured_at":  "2026-12-13T17:53:27.751Z",
+                                            "up_orders_api":  "3",
+                                            "absent_up_orders_api":  "no series",
+                                            "replicas_available":  "3",
+                                            "ordersapi_down_state":  "inactive"
+                                        },
+                             "during":  {
+                                            "captured_at":  "2026-12-13T17:55:18.137Z",
+                                            "up_orders_api":  "no series",
+                                            "absent_up_orders_api":  "1",
+                                            "replicas_available":  "0",
+                                            "ordersapi_down_state":  "firing",
+                                            "alertmanager_has_active_alert":  "True"
+                                        },
+                             "after":  {
+                                           "captured_at":  "2026-12-13T17:56:05.634Z",
+                                           "up_orders_api":  "2",
+                                           "absent_up_orders_api":  "no series",
+                                           "replicas_available":  "0",
+                                           "ordersapi_down_state":  "pending"
+                                       }
+                         },
+        "result":  "passed",
+        "error":  null
+    }
+]

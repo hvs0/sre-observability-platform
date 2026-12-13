@@ -10,7 +10,8 @@ frontend/dist/
 frontend/.vercel/
 
 # Runtime output (written by scripts/outage-drill.ps1 on a machine with cluster access)
-drills/
+drills/*
+!drills/results.json
 
 # Local environment files
 .env
