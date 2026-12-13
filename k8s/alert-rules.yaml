@@ -1,0 +1,52 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: orders-api-slo
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: orders-api.availability
+      rules:
+        - alert: OrdersApiDown
+          # When all pods are gone, Prometheus has no 'up' series at all, so treat absence as down.
+          expr: (sum(up{namespace="orders", service="orders-api"}) == 0) or absent(up{namespace="orders", service="orders-api"})
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "orders-api has no healthy scrape targets"
+            runbook: "Check pods: kubectl -n orders get pods; events: kubectl -n orders get events"
+        - alert: OrdersApiReplicasLow
+          expr: kube_deployment_status_replicas_available{namespace="orders", deployment="orders-api"} < 2
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "orders-api has fewer than 2 available replicas"
+            runbook: "Check rollout: kubectl -n orders rollout status deployment/orders-api"
+    - name: orders-api.slo
+      rules:
+        - alert: OrdersApiHighErrorRate
+          expr: |
+            (
+              sum(rate(orders_http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(orders_http_requests_total[5m])), 1e-9)
+            ) > 0.05
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "orders-api 5xx error rate above 5% (SLO: 99.5% success)"
+        - alert: OrdersApiHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(orders_http_request_duration_seconds_bucket[5m])) by (le)
+            ) > 0.3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "orders-api p95 latency above 300 ms (SLO target)"
