@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.venv/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vercel/
+
+# Runtime output (written by scripts/outage-drill.ps1 on a machine with cluster access)
+drills/
+
+# Local environment files
+.env
+.env.*
