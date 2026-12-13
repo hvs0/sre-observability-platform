@@ -1,5 +1,22 @@
 # sre-observability-platform
 
+## Hosted dashboard
+
+- **SRE dashboard:** https://sre-dashboard-blond.vercel.app (HTTP 200 on 14 Dec 2026). It shows NOT CONNECTED unless the local collector is running.
+- The monitoring data comes from a local kind cluster on a PC, through Grafana Alloy. It is **not always-on**. The production EC2 host is not connected.
+
+## What it does
+
+- SLO definition and a standard-library probe for orders-api.
+- Prometheus alert rules, tested with promtool.
+- Grafana dashboards, Loki logs and a Grafana Alloy collector for the local cluster.
+- An outage drill script that records its results.
+
+## Technologies
+
+Prometheus, Alertmanager, Grafana, Grafana Alloy, Loki, Kubernetes (kind), kube-prometheus, promtool, Python, FastAPI, React, TypeScript, Vite, Tailwind CSS, Recharts, Vitest, PowerShell.
+
+
 SLO definitions and probing for the `orders-api` service in `enterprise-gitops-platform`.
 
 ## Status
