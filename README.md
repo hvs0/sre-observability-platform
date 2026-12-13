@@ -4,8 +4,10 @@ SLO definitions and probing for the `orders-api` service in `enterprise-gitops-p
 
 ## Status
 - Implemented: SLO definition (`slo/orders-api.json`), stdlib-only probe (`probe/slo_probe.py`).
-- Tested: 8/8 pytest (`tests/`), plus a live run against a local uvicorn instance of orders-api.
-- Not done: metrics pipeline (Prometheus/Grafana), log aggregation, alert rules, containerization. These need Docker and the approvals listed in MASTER_STATUS.md.
+- Implemented for the local kind cluster only: ServiceMonitor, PrometheusRule and Grafana dashboard manifests in `k8s/`, a traffic Job (`k8s/loadgen-job.yaml`), and the outage drill (`scripts/outage-drill.ps1`).
+- Tested: pytest in `tests/` (probe tests and promtool unit tests for the alert rules in `tests/alerts/`).
+- Audit and verification records: `docs/AUDIT.md`, `docs/VERIFICATION.md`.
+- Not done: any externally reachable endpoint, and any external alert receiver. Alertmanager has only a `null` receiver. Prometheus, Grafana, Alertmanager and Loki are reachable only through `kubectl port-forward`.
 
 ## Run
 ```powershell
@@ -53,6 +55,7 @@ npm run dev        # proxies /api to 127.0.0.1:8000
 Notes:
 
 - The backend binds to `127.0.0.1` by default and is not published anywhere. The deployed frontend therefore shows NOT CONNECTED.
-- Log label names (`namespace`, `app`) and level parsing are assumptions. No Promtail or Loki config is committed in this repo yet.
+- Log labels were checked against the live Loki labels endpoint: `namespace`, `app`, `pod`, `container`, `job`. orders-api log lines are plain uvicorn text, not JSON, so the dashboard's level parsing does not apply to them. Promtail and Loki config live in the cluster, not in this repo.
 - MTTR and detection time are computed only from timestamps in `drills/results.json`. Until a drill is recorded, the Incidents page reports MTTR as not recorded.
-- Known inconsistency to resolve: `k8s/alert-rules.yaml` says `OrdersApiHighErrorRate` is "SLO: 99.5% success", but `slo/orders-api.json` sets the availability objective to 0.99.
+- SLO source of truth is `slo/orders-api.json` (availability objective 0.99). `k8s/alert-rules.yaml` now says "SLO: 99% success" for `OrdersApiHighErrorRate`; it previously said 99.5%. The alert threshold (5% 5xx) is separate from the objective and was not changed.
+- The request counter does not count responses from unhandled exceptions, so a 500 caused by an uncaught error does not move `OrdersApiHighErrorRate`. See `docs/AUDIT.md`.

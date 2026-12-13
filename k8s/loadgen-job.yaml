@@ -1,0 +1,49 @@
+# Traffic generator for the local kind cluster. Sends GET requests to the in-cluster orders-api
+# Service so the real /metrics counters and latency histograms fill up. Read-only: no POST, so no
+# orders are written. Render the placeholders before applying (see docs/VERIFICATION.md):
+#   __NAME__ (unique Job name), __PARALLELISM__ (concurrent curl loops), __DURATION__ (seconds)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: __NAME__
+  namespace: orders
+  labels:
+    app: orders-loadgen
+spec:
+  parallelism: __PARALLELISM__
+  completions: __PARALLELISM__
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 900
+  template:
+    metadata:
+      labels:
+        app: orders-loadgen
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.1
+          env:
+            - name: DURATION
+              value: "__DURATION__"
+          command:
+            - sh
+            - -c
+            - |
+              end=$(( $(date +%s) + DURATION ))
+              n=0
+              while [ "$(date +%s)" -lt "$end" ]; do
+                curl -s -o /dev/null http://orders-api.orders.svc.cluster.local/healthz
+                curl -s -o /dev/null http://orders-api.orders.svc.cluster.local/orders
+                curl -s -o /dev/null -w '%{http_code}\n' http://orders-api.orders.svc.cluster.local/orders/1
+                n=$((n + 3))
+              done
+              echo "requests sent by this worker: $n"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
